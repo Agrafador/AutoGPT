@@ -296,8 +296,7 @@ async def get_graph_all_versions(
             )
         stripped_sub_graphs: dict[int, graph_db.BaseGraph] = {}
         return [
-            await _as_read_by(graph, user_id, stripped_sub_graphs)
-            for graph in graphs
+            await _as_read_by(graph, user_id, stripped_sub_graphs) for graph in graphs
         ]
 
 
