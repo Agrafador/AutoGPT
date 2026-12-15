@@ -1,5 +1,4 @@
 import asyncio
-import os
 from uuid import uuid4
 
 import pytest
@@ -11,18 +10,16 @@ from backend.data import execution
 from backend.data.auth import api_key
 from backend.data.db import DATABASE_URL, add_param, prisma
 
-pytestmark = [
-    pytest.mark.asyncio,
-    pytest.mark.skipif(
-        os.environ.get("RUN_ORG_ISOLATION_DB_TESTS") != "1",
-        reason="Requires an isolated migrated PostgreSQL database",
-    ),
-]
+pytestmark = pytest.mark.asyncio
 
 
 @pytest_asyncio.fixture
 async def owners():
-    await prisma.connect()
+    # An earlier test in the session may hold the connection already; only one
+    # this fixture opened is closed here.
+    connected_here = not prisma.is_connected()
+    if connected_here:
+        await prisma.connect()
     users = []
     try:
         for _ in range(2):
@@ -36,7 +33,8 @@ async def owners():
     finally:
         for user in users:
             await prisma.user.delete(where={"id": user.id})
-        await prisma.disconnect()
+        if connected_here:
+            await prisma.disconnect()
 
 
 async def test_team_filter_keeps_runs_to_their_owner_unless_shared_in_postgres(
