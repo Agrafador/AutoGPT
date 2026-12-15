@@ -1567,7 +1567,9 @@ class RunAgentTool(BaseTool):
                     ),
                     session_id=session_id,
                     schedule_id=result.id,
-                    next_run_time=_in_user_timezone(result.next_run_time, user_timezone),
+                    next_run_time=_in_user_timezone(
+                        result.next_run_time, user_timezone
+                    ),
                     is_recurring=True,
                     already_scheduled=True,
                     name=result.name,

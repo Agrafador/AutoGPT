@@ -91,9 +91,7 @@ async def sync_awaiting_review(
                 scoped = where.copy()
                 scoped["organizationId"] = first.organizationId
                 scoped["teamId"] = first.teamId
-                in_first_scope = await PendingHumanReview.prisma(tx).count(
-                    where=scoped
-                )
+                in_first_scope = await PendingHumanReview.prisma(tx).count(where=scoped)
         if not count or newest is None or first is None:
             await alerts_db.resolve_alert_condition(user_id, cause_key)
             return

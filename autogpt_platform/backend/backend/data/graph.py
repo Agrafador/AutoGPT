@@ -2312,7 +2312,10 @@ async def foreign_sub_graph_refs(graph: AgentGraph) -> list[tuple[str, int]]:
         seen |= refs
         budget.count_names(len(refs))
         sizes = await _sub_graph_sizes(
-            ((graph_id, version, graph.userId, None, None) for graph_id, version in refs),
+            (
+                (graph_id, version, graph.userId, None, None)
+                for graph_id, version in refs
+            ),
             placed=False,
         )
         budget.take(sizes.values())

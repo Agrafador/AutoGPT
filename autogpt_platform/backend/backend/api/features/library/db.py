@@ -724,7 +724,6 @@ async def get_library_agent_id_by_graph_id(
             "isDeleted": False,
         },
     )
-    )
     return agent.id if agent else None
 
 

@@ -372,6 +372,7 @@ class WorkspaceManager:
                 metadata=metadata,
                 scanned_checksums=scanned_checksums,
                 rename_on_conflict=rename_on_conflict,
+                replace_internal_only=replace_internal_only,
             ),
             writes="create",
         )
@@ -386,6 +387,7 @@ class WorkspaceManager:
         metadata: Optional[dict] = None,
         scanned_checksums: Collection[str] = (),
         rename_on_conflict: bool = False,
+        replace_internal_only: bool = False,
     ) -> WorkspaceFile:
         """
         Write file to workspace.
@@ -1280,6 +1282,7 @@ class WorkspaceManager:
                 folder_ids=folder_ids,
                 allowed_path_prefixes=allowed_path_prefixes,
                 include_user_files=include_user_files,
+                include_internal=include_internal,
             )
         )
 
@@ -1292,6 +1295,7 @@ class WorkspaceManager:
         folder_ids: Optional[list[str]] = None,
         allowed_path_prefixes: Optional[list[str]] = None,
         include_user_files: bool = False,
+        include_internal: bool = True,
     ) -> int:
         effective_path = self._get_effective_path(
             path,

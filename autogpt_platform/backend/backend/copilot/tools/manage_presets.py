@@ -27,7 +27,7 @@ from backend.util.exceptions import (
 )
 
 from .base import BaseTool
-from .external_scope import external_tenant, graph_in_reach, graph_not_found
+from .external_scope import graph_in_reach, graph_not_found
 from .models import ErrorResponse, ResponseType, ToolResponseBase
 
 logger = logging.getLogger(__name__)

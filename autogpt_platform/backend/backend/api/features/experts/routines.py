@@ -601,7 +601,13 @@ async def get_owned_routine(
     return to_model(await _owned_routine(user_id, expert_id, routine_id))
 
 
-async def delete_routine(user_id: str, expert_id: str | None, routine_id: str) -> None:
+async def delete_routine(
+    user_id: str,
+    expert_id: str | None,
+    routine_id: str,
+    *,
+    organization_id: str | None = None,
+) -> None:
     """Remove a routine for good: its jobs first, then the row.
 
     Unlike switching it off, no row is left for the fire-time lookup to
@@ -611,7 +617,10 @@ async def delete_routine(user_id: str, expert_id: str | None, routine_id: str) -
     removed; otherwise the next pass removes the new ones.
     """
     for _ in range(_DELETE_ATTEMPTS):
-        row = await _owned_routine(user_id, expert_id, routine_id)
+        row = await _owned_routine(user_id, expert_id, routine_id, organization_id)
+        saved_org = await saved_personal_org(row)
+        if saved_org is not None:
+            await personal_routine_scope(user_id, saved_org, "delete")
         scheduler = get_scheduler_client()
         for schedule_id in row.scheduleIds:
             try:
@@ -646,21 +655,6 @@ async def _drop_schedules(user_id: str, schedule_ids: list[str]) -> None:
                 f"Leaked routine schedule #{schedule_id} after a failed "
                 f"enable write: {type(e).__name__}: {e}"
             )
-
-
-async def delete_routine(
-    user_id: str,
-    expert_id: str | None,
-    routine_id: str,
-    *,
-    organization_id: str | None = None,
-) -> None:
-    row = await _owned_routine(user_id, expert_id, routine_id, organization_id)
-    saved_org = await saved_personal_org(row)
-    if saved_org is not None:
-        await personal_routine_scope(user_id, saved_org, "delete")
-    await prisma.models.ExpertRoutine.prisma().delete(where={"id": row.id})
-    await delete_routine_schedules(user_id, row)
 
 
 async def _owner_where(

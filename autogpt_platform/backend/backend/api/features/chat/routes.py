@@ -1913,17 +1913,18 @@ async def delete_session(
     """
     session = await _validate_and_get_session(session_id, user_id, ctx)
     async with _live_chat_session_action(session, user_id, "view"):
+        if session.chat_status != CHAT_STATUS_IDLE:
+            stop = await _cancel_session_task_live(session_id, user_id)
+            # Completed without the executor's word; it may still be writing to
+            # the chat.
+            if stop.reason == "cancel_published_not_confirmed":
+                raise HTTPException(status_code=409, detail=_TASK_NOT_STOPPED)
         deleted = await delete_chat_session(
             session_id,
             user_id,
             organization_id=session.organization_id,
             team_id=session.team_id,
         )
-    if session_metadata.chat_status != CHAT_STATUS_IDLE:
-        stop = await cancel_session_task(session_id, user_id)
-        # Completed without the executor's word; it may still be writing to the chat.
-        if stop.reason == "cancel_published_not_confirmed":
-            raise HTTPException(status_code=409, detail=_TASK_NOT_STOPPED)
 
     if not deleted:
         current = await get_chat_session_metadata(session_id, user_id)
