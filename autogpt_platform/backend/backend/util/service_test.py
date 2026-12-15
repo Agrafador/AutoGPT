@@ -1925,11 +1925,13 @@ _ANSWERED_AT_ONCE_SHARED_ERRORS = {
     # A request refused at admission: its caller is told to come back, not
     # retried by the client.
     "RequestSlotUnavailableError",
+    "RoutineChangingError",
     "RoutineNotFoundError",
     "RoutineUnansweredAsksError",
     "ScheduleLimitError",
     "SchedulerUnavailableError",
     "SharedCredentialsRefusedError",
+    "SubGraphsTooLargeError",
     "UserBannedError",
     "UserPaywalledError",
     "WebhookRegistrationError",
