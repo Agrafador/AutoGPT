@@ -598,7 +598,7 @@ async def get_owned_routine(
     user_id: str, expert_id: str | None, routine_id: str
 ) -> ExpertRoutine:
     """One of the owner's routines; ``RoutineNotFoundError`` for anyone else's."""
-    return to_model(await _owned_routine(user_id, expert_id, routine_id))
+    return await to_model(await _owned_routine(user_id, expert_id, routine_id))
 
 
 async def delete_routine(

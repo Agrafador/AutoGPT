@@ -29,6 +29,7 @@ from backend.api.features.experts.routines import (
     delete_routine,
     disable_routine,
     enable_routine,
+    get_owned_routine,
 )
 from backend.copilot.credential_selection import CredentialPin
 from backend.copilot.permissions import (
@@ -740,3 +741,16 @@ async def test_delete_routine_gives_up_on_a_routine_that_keeps_changing():
 
     assert table.delete_many.await_count == 3
     forget.assert_not_awaited()
+
+
+async def test_get_owned_routine_answers_the_owners_routine():
+    row = _row()
+    routine = MagicMock()
+    with (
+        patch(f"{_ROUTINES}._owned_routine", AsyncMock(return_value=row)) as owned,
+        patch(f"{_ROUTINES}.to_model", AsyncMock(return_value=routine)) as built,
+    ):
+        assert await get_owned_routine("user-1", "expert-1", "routine-1") is routine
+
+    owned.assert_awaited_once_with("user-1", "expert-1", "routine-1")
+    built.assert_awaited_once_with(row)
