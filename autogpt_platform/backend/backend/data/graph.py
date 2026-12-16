@@ -2501,13 +2501,17 @@ async def _sub_graph_sizes(
     refs = list(refs)
     if not refs:
         return {}
+    # None goes as '' (`_NONE`), which the query reads back as NULL: an array
+    # holding nothing but NULLs reaches Postgres typed as Prisma guessed it, and
+    # the statement it prepared from that call then reads a later call's text
+    # values wrongly ("insufficient data left in message").
     rows = await query_raw_with_schema(
         _SIZES_QUERY,
         [graph_id for graph_id, _, _, _, _ in refs],
         [version for _, version, _, _, _ in refs],
-        [user_id for _, _, user_id, _, _ in refs],
-        [organization_id for _, _, _, organization_id, _ in refs],
-        [team_id for _, _, _, _, team_id in refs],
+        [user_id or _NONE for _, _, user_id, _, _ in refs],
+        [organization_id or _NONE for _, _, _, organization_id, _ in refs],
+        [team_id or _NONE for _, _, _, _, team_id in refs],
         placed,
         client=client,
     )
@@ -2525,6 +2529,11 @@ async def _sub_graph_sizes(
     }
 
 
+_NONE = ""
+"""How `_sub_graph_sizes` sends a ref's missing owner, organization or team:
+no id is empty, so the query reads it back as NULL unambiguously."""
+
+
 # A link counts toward the graph of its source node, which holds while no link
 # joins two graphs' nodes; a reference to a row this query does not return (not
 # stored, or another owner's, or placed elsewhere) is counted by name and never
@@ -2533,11 +2542,17 @@ async def _sub_graph_sizes(
 # only with that row's owner (none for a team's or organization's graph) and,
 # with $6, its organization and team.
 _SIZES_QUERY = """
-WITH "graphs" AS (
+WITH "refs" AS (
+    SELECT r."id", r."version",
+           NULLIF(r."userId", '') AS "userId",
+           NULLIF(r."organizationId", '') AS "organizationId",
+           NULLIF(r."teamId", '') AS "teamId"
+      FROM unnest($1::text[], $2::int[], $3::text[], $4::text[], $5::text[])
+           AS r("id", "version", "userId", "organizationId", "teamId")
+), "graphs" AS (
     SELECT g."id", g."version", r."userId", r."organizationId", r."teamId"
       FROM {schema_prefix}"AgentGraph" g
-      JOIN unnest($1::text[], $2::int[], $3::text[], $4::text[], $5::text[])
-           AS r("id", "version", "userId", "organizationId", "teamId")
+      JOIN "refs" r
         ON g."id" = r."id" AND g."version" = r."version"
        AND g."userId" IS NOT DISTINCT FROM r."userId"
        AND (NOT $6::boolean

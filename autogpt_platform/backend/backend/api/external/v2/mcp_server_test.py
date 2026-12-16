@@ -37,6 +37,7 @@ from backend.api.external.v2.mcp_server import (
 from backend.api.external.v2.mcp_tenancy import TENANTED_ARGS
 from backend.api.external.v2.mcp_tool_hints import MCP_TOOL_HINTS
 from backend.api.external.v2.rate_limit import file_upload_limiter
+from backend.api.features.orgs.db import get_user_default_team
 from backend.copilot import usage_activation_fixtures
 from backend.copilot.gate import gate_active
 from backend.copilot.gate.classifier import Judgement
@@ -86,11 +87,13 @@ async def _call(tool_name: str, arguments: dict[str, Any]):
 @pytest.fixture(autouse=True)
 def granted_tool_access(mocker: pytest_mock.MockerFixture) -> None:
     """A tool checks its organization's live access, a read of the membership
-    tables; every call here is in a scope it may act in."""
+    tables, and so does the workspace manager a file tool uses; every call
+    here is in a scope it may act in."""
     scope_db = mock.MagicMock(
         has_live_resource_access=mock.AsyncMock(return_value=True)
     )
     mocker.patch("backend.copilot.tools.base.credit_db", return_value=scope_db)
+    mocker.patch("backend.util.workspace.credit_db", return_value=scope_db)
 
 
 @pytest.fixture
@@ -758,7 +761,7 @@ async def test_an_ended_plans_refusal_on_a_tool_call_names_nobody(
     hold it either."""
     mocker.patch(
         "backend.api.external.v2.mcp_server.get_access_token",
-        return_value=_token(APIKeyPermission.USE_TOOLS),
+        return_value=_token(*_tool_scopes("get_platform_info")),
     )
     mocker.patch(
         "backend.api.external.v2.mcp_calls.paywall_reason",
@@ -770,10 +773,11 @@ async def test_an_ended_plans_refusal_on_a_tool_call_names_nobody(
         query_owner_display_name=mock.AsyncMock(return_value="Dana"),
     )
     mocker.patch.object(entitlement, "org_plan_db", return_value=members)
-    run = mocker.patch.object(type(TOOL_REGISTRY["web_search"]), "_execute")
+    # Any tool will do: the plan is checked for every call, before the tool.
+    run = mocker.patch.object(type(TOOL_REGISTRY["get_platform_info"]), "_execute")
 
     with caplog.at_level(logging.DEBUG):
-        result = await _call("web_search", {"query": "weather"})
+        result = await _call("get_platform_info", {"topic": "subscription"})
 
     run.assert_not_called()
     assert result.isError
@@ -1063,11 +1067,20 @@ async def test_a_file_one_mcp_call_saves_is_found_by_name_in_the_next(
     next, as it is to the v2 files API. The client chose the name, so it is
     listed even when Otto uses the same name for a working file."""
     user_id = setup_test_data["user"].id
+    # The files are stored in the key's organization and team, where the
+    # database admits a row only for one of their members: the user's own.
+    organization_id, team_id = await get_user_default_team(user_id)
     mocker.patch(
         "backend.api.external.v2.mcp_server.get_access_token",
         return_value=_token(
             APIKeyPermission.READ_FILES, APIKeyPermission.WRITE_FILES
-        ).model_copy(update={"client_id": user_id}),
+        ).model_copy(
+            update={
+                "client_id": user_id,
+                "organization_id": organization_id,
+                "team_id": team_id,
+            }
+        ),
     )
     mocker.patch.object(
         TOOL_LIMITERS["write_workspace_file"], "check", new_callable=mock.AsyncMock

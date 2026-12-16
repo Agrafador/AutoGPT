@@ -19,6 +19,7 @@ from backend.api.features.home import service as home_service
 from backend.api.features.library import _get_many, _schedule_info
 from backend.api.features.library import db as library_db
 from backend.api.features.library.model import ScheduleInfo
+from backend.api.features.orgs.db import get_user_default_team
 from backend.api.model import CreateGraph
 from backend.blocks.agent import AgentExecutorBlock
 from backend.blocks.basic import StoreValueBlock
@@ -321,7 +322,7 @@ async def test_batch_read_walks_a_failing_sub_agent_once(
     single_lookups = lookups.pop(AITextGeneratorBlock().id, 0)
     assert single_lookups > 0
 
-    healthy = await graph_db.create_graph(
+    healthy = await _create_graph(
         graph_db.Graph(
             name="Healthy",
             description="",
@@ -353,7 +354,7 @@ async def test_batch_read_clears_picked_files_in_a_sub_agent_the_reader_does_not
         "name": "test.xlsx",
         "mimeType": "application/vnd.google-apps.spreadsheet",
     }
-    sub_agent = await graph_db.create_graph(
+    sub_agent = await _create_graph(
         graph_db.Graph(
             name="Sub-agent",
             description="",
@@ -366,7 +367,7 @@ async def test_batch_read_clears_picked_files_in_a_sub_agent_the_reader_does_not
         ),
         owner.id,
     )
-    caller = await graph_db.create_graph(
+    caller = await _create_graph(
         graph_db.Graph(
             name="Caller",
             description="",
@@ -419,14 +420,14 @@ async def _agents_running_one_sub_agent(
     """A new user's id, and the ids of three of their library agents that are
     each one node running the same sub-agent, itself the one node given."""
     user = await _new_user()
-    sub_agent = await graph_db.create_graph(
+    sub_agent = await _create_graph(
         graph_db.Graph(name="Sub-agent", description="", nodes=[sub_agent_node]),
         user.id,
     )
     runs_sub_agent = _runs(sub_agent, user.id)
     agent_ids: list[str] = []
     for i in range(3):
-        graph = await graph_db.create_graph(
+        graph = await _create_graph(
             graph_db.Graph(
                 name=f"Caller {i}",
                 description="",
@@ -443,6 +444,15 @@ async def _agents_running_one_sub_agent(
         )
         agent_ids.append(agent.id)
     return user.id, agent_ids
+
+
+async def _create_graph(graph: graph_db.Graph, user_id: str) -> graph_db.GraphModel:
+    """*graph* saved in *user_id*'s personal team, where their library entries
+    go: an entry is made only for a version owned where it is made."""
+    organization_id, team_id = await get_user_default_team(user_id)
+    return await graph_db.create_graph(
+        graph, user_id, organization_id=organization_id, team_id=team_id
+    )
 
 
 def _runs(sub_agent: graph_db.GraphModel, user_id: str) -> dict:

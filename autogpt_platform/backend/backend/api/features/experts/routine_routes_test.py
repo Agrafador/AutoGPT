@@ -159,7 +159,7 @@ def test_delete_the_scheduler_stops_finishes_when_tried_again(
 ):
     # The real delete runs here: a job the scheduler can't remove keeps the
     # row, so the routine stays listed and the retry removes both.
-    row = SimpleNamespace(id="routine-1", scheduleIds=["job-1"])
+    row = SimpleNamespace(id="routine-1", expertId="expert-1", scheduleIds=["job-1"])
     mocker.patch(f"{_DB}._owned_routine", AsyncMock(return_value=row))
     scheduler = mocker.MagicMock(
         delete_schedule=AsyncMock(side_effect=[ConnectionError("down"), None])

@@ -4192,6 +4192,8 @@ async def test_a_move_past_an_intermediate_one_leaves_the_key_on_its_own_version
         return MagicMock(
             id=graph_id,
             version=version,
+            organization_id=None,
+            team_id=None,
             webhook_input_node=MagicMock(
                 id=node_by_version[version], block_id="block-github"
             ),
@@ -4744,6 +4746,9 @@ async def test_agent_organizations_are_read_by_either_id(server: SpinTestServer)
     deleted entries and another user's are left out."""
     user_id, stranger_id = str(uuid.uuid4()), str(uuid.uuid4())
     graph_id = str(uuid.uuid4())
+    suffix = graph_id[:8]
+    org_a, org_b, org_c, org_d = (f"org-{x}-{suffix}" for x in "abcd")
+    orgs = {org_a: user_id, org_b: user_id, org_c: user_id, org_d: stranger_id}
     try:
         for owner in (user_id, stranger_id):
             # Not get_or_create_user: that provisions a personal organization
@@ -4754,6 +4759,15 @@ async def test_agent_organizations_are_read_by_either_id(server: SpinTestServer)
         for version in (1, 2, 3):
             await prisma.models.AgentGraph.prisma().create(
                 data={"id": graph_id, "version": version, "userId": user_id}
+            )
+        # Each entry's organization, with its owner in it: an entry is tagged
+        # only with an organization its owner belongs to.
+        for label, owner in orgs.items():
+            await prisma.models.Organization.prisma().create(
+                data={"id": label, "name": label, "slug": label}
+            )
+            await prisma.models.OrgMember.prisma().create(
+                data={"orgId": label, "userId": owner}
             )
         older, archived, deleted, theirs = [
             (
@@ -4768,10 +4782,10 @@ async def test_agent_organizations_are_read_by_either_id(server: SpinTestServer)
                 )
             ).id
             for version, owner, organization_id, state in (
-                (1, user_id, "org-a", {}),
-                (2, user_id, "org-b", {"isArchived": True}),
-                (3, user_id, "org-c", {"isDeleted": True}),
-                (1, stranger_id, "org-d", {}),
+                (1, user_id, org_a, {}),
+                (2, user_id, org_b, {"isArchived": True}),
+                (3, user_id, org_c, {"isDeleted": True}),
+                (1, stranger_id, org_d, {}),
             )
         ]
 
@@ -4779,10 +4793,10 @@ async def test_agent_organizations_are_read_by_either_id(server: SpinTestServer)
             user_id, [older, archived, graph_id, deleted, theirs, "no-such-id"]
         )
 
-        assert {agent_id: sorted(orgs) for agent_id, orgs in organizations.items()} == {
-            older: ["org-a"],
-            archived: ["org-b"],
-            graph_id: ["org-a", "org-b"],
+        assert {agent_id: sorted(ids) for agent_id, ids in organizations.items()} == {
+            older: [org_a],
+            archived: [org_b],
+            graph_id: [org_a, org_b],
         }
     finally:
         # Both users are this test's own, so their rows go with the graph.
@@ -4791,4 +4805,7 @@ async def test_agent_organizations_are_read_by_either_id(server: SpinTestServer)
         await prisma.models.AgentGraph.prisma().delete_many(where={"id": graph_id})
         await prisma.models.User.prisma().delete_many(
             where={"id": {"in": [user_id, stranger_id]}}
+        )
+        await prisma.models.Organization.prisma().delete_many(
+            where={"id": {"in": list(orgs)}}
         )

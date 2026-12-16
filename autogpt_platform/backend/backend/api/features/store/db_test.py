@@ -2041,8 +2041,14 @@ async def test_get_available_graph_never_carries_picked_files(mocker):
 @pytest.mark.asyncio
 async def test_get_available_graph_lets_the_sub_workflow_bound_through(mocker):
     """Its global handler answers 400; a DatabaseError would answer 500."""
+    # A listed version, so the read goes on to its sub-workflows.
+    listed = MagicMock(
+        isAvailable=True, submissionStatus=prisma.enums.SubmissionStatus.APPROVED
+    )
     mocker.patch.object(
-        prisma.models.StoreListingVersion, "prisma", return_value=AsyncMock()
+        prisma.models.StoreListingVersion,
+        "prisma",
+        return_value=MagicMock(find_first=AsyncMock(return_value=listed)),
     )
     mocker.patch.object(
         db,
